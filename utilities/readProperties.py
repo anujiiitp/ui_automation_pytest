@@ -1,7 +1,9 @@
 import configparser
+import os
 
+config_path = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/Configurations/config.ini"
 config = configparser.RawConfigParser()
-config.read("../Configurations/config.ini")
+config.read(config_path)
 
 class ReadConfig:
     @staticmethod

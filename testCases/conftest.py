@@ -1,13 +1,11 @@
 import pytest
 from selenium import webdriver
 import os
-import re
 from utilities.customLogger import LogGen
 
 # Fixture to generate logger per test and attach to node
 @pytest.fixture
 def test_logger(request):
-    #test_name = re.sub(r'\W+', '_', request.node.nodeid)
     test_name = request.node.name
     logger = LogGen.loggen(test_name)
     request.node._logger = logger  # Attach logger to node
@@ -67,11 +65,6 @@ def pytest_runtest_makereport(item, call):
         else:
             logger.info(f"*************** {item.name} {rep.outcome.upper()} *********************")
 
-# Add custom metadata
-def pytest_configure(config):
-    config._metadata['Project Name'] = "nop Commerce"
-    config._metadata['Module Name'] = "Customers"
-    config._metadata['Tester'] = "Anuj"
 
 # Optionally remove some metadata
 @pytest.hookimpl(optionalhook=True)
