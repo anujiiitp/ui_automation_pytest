@@ -1,47 +1,42 @@
-import time
+from pathlib import Path
 
+import pytest
 from pageObjects.LoginPage import LoginPage
 from utilities import XLUtils
+from utilities.readProperties import ReadConfig
+
 
 class TestDataDriven:
-    baseURL = "https://admin-demo.nopcommerce.com/"
-    path = "..//TestData/LoginData.xlsx"
+    baseURL = ReadConfig.getApplicationURL()
+    path = Path(__file__).resolve().parents[1] / "TestData" / "LoginData.xlsx"
 
     def test_01_login_data_driven(self, setup):
-        self.driver = setup
-        self.driver.get(self.baseURL)
-        self.lp = LoginPage(self.driver)
+        setup.get(self.baseURL)
+        login_page = LoginPage(setup)
 
         row_count = XLUtils.getRowCount(self.path, "Sheet1")
-        column_count = XLUtils.getColumnCount(self.path, "Sheet1")
-
-        lst_status = []
+        mismatches = []
         for row in range(2, row_count + 1):
-            self.username = XLUtils.readData(self.path, "Sheet1", row, 1)
-            self.password = XLUtils.readData(self.path, "Sheet1", row, 2)
-            self.exp = XLUtils.readData(self.path, "Sheet1", row, 3)
-            self.lp.setUserName(self.username)
-            self.lp.setPassword(self.password)
-            self.lp.clickLogin()
-            actual_title = self.lp.driver.title
-            expected_title = "Dashboard / nopCommerce administration"
-            if actual_title == expected_title:
-                if self.exp == "Pass":
-                    print("passed")
-                    self.lp.clickLogout()
-                    time.sleep(60)
-                    lst_status.append("Pass")
-                elif self.exp == "Fail":
-                    print("failed")
-                    self.lp.clickLogout()
-                    lst_status.append("Fail")
-            else:
-                if self.exp == "Pass":
-                    print("failed")
-                    lst_status.append("Fail")
-                elif self.exp == "Fail":
-                    print("passed")
-                    lst_status.append("Pass")
+            username = XLUtils.readData(self.path, "Sheet1", row, 1)
+            password = XLUtils.readData(self.path, "Sheet1", row, 2)
+            expected = str(XLUtils.readData(self.path, "Sheet1", row, 3)).strip().casefold()
 
-        assert "Fail" in lst_status, "data driven testing was unsuccessful"
+            if expected not in {"pass", "fail"}:
+                pytest.fail(
+                    f"Invalid expected result {expected!r} in LoginData.xlsx, "
+                    f"Sheet1 row {row}; expected 'Pass' or 'Fail'."
+                )
 
+            login_page.login(username or "", password or "")
+            actual = login_page.wait_for_login_result()
+            if actual.casefold() != expected:
+                mismatches.append(
+                    f"row {row}: expected {expected!r}, got {actual!r}"
+                )
+
+            if actual == "Pass":
+                login_page.clickLogout()
+
+        assert not mismatches, "Data-driven login results did not match: " + "; ".join(
+            mismatches
+        )
